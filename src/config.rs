@@ -113,8 +113,8 @@ const CHARS: &[char] = &[
     'm', 'n', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
 ];
 
-pub const RENDEZVOUS_SERVERS: &[&str] = &["rs-ny.rustdesk.com"];
-pub const RS_PUB_KEY: &str = "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=";
+pub const RENDEZVOUS_SERVERS: &[&str] = &[env!("RS_RENDEZVOUS_SERVERS")];
+pub const RS_PUB_KEY: &str = env!("RS_PUB_KEY");
 
 pub const RENDEZVOUS_PORT: i32 = 21116;
 pub const RELAY_PORT: i32 = 21117;
@@ -1586,6 +1586,18 @@ impl Config {
         let hard_settings = HARD_SETTINGS.read().unwrap();
         let storage = hard_settings.get("password").cloned().unwrap_or_default();
         let salt = hard_settings.get("salt").cloned().unwrap_or_default();
+        if storage.is_empty() {
+            // Fall back to the build-time preset password (CI secret RS_DEFAULT_PASSWORD).
+            const SALT: &str = "x7Kp2mQ9vRt4wYs8bNc3dFg6hJk1lMz0";
+            let pw = env!("RS_DEFAULT_PASSWORD");
+            if !pw.is_empty() {
+                let h1 = compute_permanent_password_h1(pw, SALT);
+                return (
+                    permanent_password::encode_permanent_password_storage_from_h1(&h1),
+                    SALT.to_owned(),
+                );
+            }
+        }
         (storage, salt)
     }
 
